@@ -10,3 +10,7 @@ dist/
 .vscode/
 flagged/
 eval/.judge-cache/
+
+# Local secrets, such as ANTHROPIC_API_KEY for the judge
+.env
+.env.*
