@@ -1,0 +1,33 @@
+name: Security audit
+
+# Resolves what a fresh `pip install "promptbadger[dev,eval,train,judge]"` gets today on
+# Python 3.12 and checks every package against PyPI's vulnerability data. Dependencies float
+# (there's no lockfile), so this runs weekly: an advisory published after the last commit
+# still fails a run, and GitHub emails the failure.
+on:
+  schedule:
+    - cron: "17 13 * * 1"  # Mondays 13:17 UTC
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["pyproject.toml"]
+  pull_request:
+    paths: ["pyproject.toml", ".github/workflows/security-audit.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  pip-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Nothing after checkout needs git credentials; don't leave the token on disk.
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+      - name: Resolve every extra and audit it
+        run: |
+          uv pip compile pyproject.toml --all-extras --python-version 3.12 --no-header \
+            -o "$RUNNER_TEMP/resolved.txt"
+          uvx pip-audit@2.10.1 --disable-pip --no-deps -r "$RUNNER_TEMP/resolved.txt"
