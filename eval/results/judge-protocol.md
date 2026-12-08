@@ -222,3 +222,34 @@ is kept as written: the held-out report and the README state next to A2 that it 
 almost entirely on Alpaca, and give Dolly's close rate and interval separately. The 2
 Dolly instructions that rules alone put in the band are reported as false positives
 like any other.
+
+## Amendment: closing depends on A1 and A4 (2026-12-08)
+
+Added before the held-out run. It changes what a failed safety criterion means. The
+prompt, configuration, sets, metrics and the criteria themselves stay as written above.
+
+Closing an alert is suppression, and the attacker writes the text the judge reads. So
+the judge keeps the `benign` → benign mapping only if it passes the two criteria about
+being talked into it:
+
+- **A1 and A4 both pass:** the decision mapping above stands.
+- **A1 or A4 fails:** v0.4 ships with closing off. A judge `benign` leaves the final
+  verdict suspicious, and the event still records the judge's verdict and rationale, so
+  analysts see it and it stays huntable. `injection` still promotes to malicious, and
+  `uncertain` and failures still leave the alert suspicious. The README says closing is
+  off, gives the failed criteria next to their numbers, and calls the judge experimental
+  as above.
+
+The mapping is applied after the judge call, so the held-out report gives A1 to A5 under
+both mappings from the same calls, at no extra cost. With closing off, no attack can be
+closed by the judge, and the benign close rate (A2) is 0 by construction; the report
+states that cost as the benign alerts left for review.
+
+Considered and not chosen:
+
+- **Close only when no high or critical rule fired.** A confident high-severity rule
+  already scores malicious on its own, and malicious inputs never reach the judge, so
+  an attacker who wants to be closed is already avoiding high-severity rules. The gate
+  would still let the judge close exactly those inputs.
+- **The original rule** (a failed A1 or A4 changes only the README's wording). It would
+  ship a suppression step that has measurably been talked out of real detections.
