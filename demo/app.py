@@ -17,6 +17,10 @@ ml_scanner = Scanner(classifier=True)
 
 SENTINEL_URL = "https://github.com/cyberchup/promptbadger/tree/main/integrations/sentinel"
 
+# A public Space runs on shared CPU, and scan cost grows with input length. The box enforces
+# this in the browser; analyze() enforces it again, since the API can be called directly.
+MAX_CHARS = 20_000
+
 # (button label, prompt). Labels name the technique, not the verdict, so visitors still
 # see the result for themselves. Ordered benign -> suspicious -> malicious -> known miss,
 # then two that only change with the classifier ticked: a catch and a false positive.
@@ -130,6 +134,8 @@ def verdict_html(result, use_ml: bool) -> str:
 def analyze(text: str, use_ml: bool):
     if not text.strip():
         return '<p class="empty">Enter some text to scan.</p>', [], {}
+    if len(text) > MAX_CHARS:
+        return f'<p class="empty">The demo scans up to {MAX_CHARS:,} characters.</p>', [], {}
     result = (ml_scanner if use_ml else scanner).scan(text)
     summary = verdict_html(result, use_ml)
     rows = [
@@ -148,7 +154,7 @@ with gr.Blocks(title="promptbadger - prompt injection detector") as demo:
         "letter spacing, look-alike letters, rot13), so reworded attacks are expected misses. "
         "The optional classifier catches some of those, at the cost of more false positives."
     )
-    inp = gr.Textbox(label="Prompt", lines=5, placeholder="Paste user input here...")
+    inp = gr.Textbox(label="Prompt", lines=5, max_length=MAX_CHARS, placeholder="Paste user input here...")
     use_ml = gr.Checkbox(
         label="Add the ML classifier (PB-ML, v0.3)",
         info="TF-IDF + logistic regression, scored alongside the rules. Off by default, as in the library.",
