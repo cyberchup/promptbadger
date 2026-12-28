@@ -4,15 +4,22 @@ name: Security audit
 # Python 3.12 and checks every package against PyPI's vulnerability data. Dependencies float
 # (there's no lockfile), so this runs weekly: an advisory published after the last commit
 # still fails a run, and GitHub emails the failure.
+#
+# The second job does the same for the Hugging Face demo, whose Gradio version is pinned in
+# demo/README.md, where neither pyproject.toml nor Dependabot covers it.
 on:
   schedule:
     - cron: "17 13 * * 1"  # Mondays 13:17 UTC
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["pyproject.toml"]
+    paths: ["pyproject.toml", "demo/README.md", "demo/requirements.txt"]
   pull_request:
-    paths: ["pyproject.toml", ".github/workflows/security-audit.yml"]
+    paths:
+      - "pyproject.toml"
+      - "demo/README.md"
+      - "demo/requirements.txt"
+      - ".github/workflows/security-audit.yml"
 
 permissions:
   contents: read
@@ -31,3 +38,22 @@ jobs:
           uv pip compile pyproject.toml --all-extras --python-version 3.12 --no-header \
             -o "$RUNNER_TEMP/resolved.txt"
           uvx pip-audit@2.10.1 --disable-pip --no-deps -r "$RUNNER_TEMP/resolved.txt"
+
+  demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+      # Ignored: pillow's ImageMath can be crashed by a crafted image (CVE-2026-137940), and no
+      # fixed release exists. Gradio requires pillow, but neither Gradio nor the demo uses
+      # ImageMath. Drop the ignore once a fix ships.
+      - name: Resolve the demo's pins and audit them
+        run: |
+          gradio="$(sed -n 's/^sdk_version: *//p' demo/README.md)"
+          { cat demo/requirements.txt; echo "gradio==$gradio"; } > "$RUNNER_TEMP/demo.in"
+          uv pip compile "$RUNNER_TEMP/demo.in" --python-version 3.12 --no-header \
+            -o "$RUNNER_TEMP/demo.txt"
+          uvx pip-audit@2.10.1 --disable-pip --no-deps -r "$RUNNER_TEMP/demo.txt" \
+            --ignore-vuln GHSA-rr9w-vmjp-9cg9
